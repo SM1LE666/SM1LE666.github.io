@@ -167,188 +167,238 @@
   // Переводит реальный показатель в шкалу 0–100 через Z-оценку
   // mean = средний игрок (50 баллов), stdDev = шаг разброса (±1 stdDev = ±22 балла)
   function zScoreTo100(value, mean, stdDev) {
-    if (!Number.isFinite(value) || stdDev <= 0) return 50;
-    const z = (value - mean) / stdDev;
-    return Math.min(Math.max(50 + z * 22, 0), 100);
+  if (!Number.isFinite(value) || stdDev <= 0) return 50;
+  const z = (value - mean) / stdDev;
+  return Math.min(Math.max(50 + z * 22, 0), 100);
+}
+
+// Безопасная нормализация долей/процентов (если FACEIT отдал 52 вместо 0.52)
+function normalizeRate(val) {
+  const num = parseFloat(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return num > 1 ? num / 100 : num;
+}
+
+// Расчёт 7 HLTV-метрик (0 - 100). Используется в Overview и в Compare.
+function computeHltvMetrics(profile) {
+  const avgStats = profile?.avgStats;
+  const lifetime = profile?.lifetime || profile?.statsData?.lifetime || {};
+  const allMaps =
+    (Array.isArray(profile?.allMaps) && profile.allMaps.length
+      ? profile.allMaps
+      : window.FaceitAPI?.getAllMapsStats?.(
+          profile?.statsData?.segments || [],
+        )) || [];
+
+  if (!Object.keys(lifetime).length) {
+    console.warn(
+      "computeHltvMetrics: lifetime-статистика пуста, метрики будут посчитаны по запасным значениям",
+    );
   }
 
-  // Расчёт 7 HLTV-метрик (0 - 100). Используется в Overview и в Compare.
-  function computeHltvMetrics(profile) {
-    const avgStats = profile?.avgStats;
-    const lifetime = profile?.lifetime || profile?.statsData?.lifetime || {};
-    const allMaps =
-      (Array.isArray(profile?.allMaps) && profile.allMaps.length
-        ? profile.allMaps
-        : window.FaceitAPI?.getAllMapsStats?.(
-            profile?.statsData?.segments || [],
-          )) || [];
+  // 1. Базовые показатели
+  let rawWinRate = parseFloat(lifetime["Win Rate %"]);
+  if (isNaN(rawWinRate) || rawWinRate === 0) {
+    const wins = parseInt(lifetime["Wins"] || "0", 10);
+    const totalMatches = avgStats?.totalMatches || 0;
+    rawWinRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 50;
+  }
 
-    if (!Object.keys(lifetime).length) {
-      console.warn(
-        "computeHltvMetrics: lifetime-статистика пуста, метрики будут посчитаны по запасным значениям",
-      );
-    }
+  const rawHs = parseFloat(
+    lifetime["Average Headshots %"] || avgStats?.avgHs || 35,
+  );
+  const rawKd = parseFloat(
+    lifetime["Average K/D Ratio"] || avgStats?.kd || 1.0,
+  );
+  const rawAvgKills = parseFloat(avgStats?.avgKills || 15);
+  const rawAvgDeaths = parseFloat(avgStats?.avgDeaths || 15);
 
-    // 1. Базовые показатели
-    let rawWinRate = parseFloat(lifetime["Win Rate %"]);
-    if (isNaN(rawWinRate) || rawWinRate === 0) {
-      const wins = parseInt(lifetime["Wins"] || "0", 10);
-      const totalMatches = avgStats?.totalMatches || 0;
-      rawWinRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 50;
-    }
+  // 2. Агрегация раундов, ADR, ассистов и мультикиллов
+  const extRounds = parseInt(
+    lifetime["Total Rounds with extended stats"] || "0",
+    10,
+  );
+  const extKills = parseInt(
+    lifetime["Total Kills with extended stats"] || "0",
+    10,
+  );
 
-    const rawHs = parseFloat(
-      lifetime["Average Headshots %"] || avgStats?.avgHs || 35,
-    );
-    const rawKd = parseFloat(
-      lifetime["Average K/D Ratio"] || avgStats?.kd || 1.0,
-    );
-    const rawAvgKills = parseFloat(avgStats?.avgKills || 15);
-    const rawAvgDeaths = parseFloat(avgStats?.avgDeaths || 15);
+  let totalAssists = 0;
+  let assistRoundsSum = 0;
+  let weightedAdrSum = 0;
+  let adrRoundsSum = 0;
+  let totalMultiKills = 0;
 
-    // Считаем реальные раунды и K/R по картам или из lifetime
-    let totalRounds = parseInt(lifetime["Total Rounds with extended stats"] || "0", 10);
-    let totalKills = parseInt(lifetime["Total Kills with extended stats"] || "0", 10);
-    let totalAssists = 0;
-    let weightedAdrSum = 0;
-    let mapRoundsSum = 0;
+  if (Array.isArray(allMaps) && allMaps.length > 0) {
+    allMaps.forEach((m) => {
+      const r = parseInt(m.rounds ?? m.Rounds ?? 0, 10) || 0;
+      const adr = parseFloat(m.adr ?? m.ADR ?? 0) || 0;
+      const assists = parseInt(m.assists ?? m.Assists ?? 0, 10) || 0;
+      const triples = parseInt(m.tripleKills ?? m["Triple Kills"] ?? 0, 10) || 0;
+      const quadros = parseInt(m.quadroKills ?? m["Quadro Kills"] ?? 0, 10) || 0;
+      const pentas = parseInt(m.pentaKills ?? m["Penta Kills"] ?? 0, 10) || 0;
 
-    if (Array.isArray(allMaps) && allMaps.length > 0) {
-      allMaps.forEach((m) => {
-        const r = parseInt(m.rounds, 10) || 0;
-        const adr = parseFloat(m.adr) || 0;
-        const assists = parseInt(m.assists, 10) || 0;
-        if (r > 0 && adr > 0) {
+      if (r > 0) {
+        if (adr > 0) {
           weightedAdrSum += adr * r;
-          mapRoundsSum += r;
+          adrRoundsSum += r;
         }
+        // Суммируем раунды только по тем картам, где учтены ассисты
         totalAssists += assists;
-      });
-    }
-
-    const adrVal =
-      parseFloat(lifetime["ADR"]) ||
-      (mapRoundsSum > 0 ? weightedAdrSum / mapRoundsSum : 73);
-
-    const kpr =
-      totalRounds > 0 && totalKills > 0
-        ? totalKills / totalRounds
-        : rawAvgKills / 22;
-
-    const apr =
-      mapRoundsSum > 0 && totalAssists > 0
-        ? totalAssists / mapRoundsSum
-        : 0.21;
-
-    // 1. Firepower (Огневая мощь): ADR + K/R + K/D
-    const fpAdr = zScoreTo100(adrVal, 74, 11);       // 63 -> 28, 74 -> 50, 85 -> 72, 96 -> 94
-    const fpKpr = zScoreTo100(kpr, 0.68, 0.11);      // 0.57 -> 28, 0.68 -> 50, 0.79 -> 72
-    const fpKd = zScoreTo100(rawKd, 1.02, 0.18);     // 0.84 -> 28, 1.02 -> 50, 1.20 -> 72
-    const firepower = Math.round(fpAdr * 0.45 + fpKpr * 0.35 + fpKd * 0.20);
-
-    // 2. Entrying (Энтри-фраги): частота первых дуэлей и их винрейт
-    const entryRate = parseFloat(lifetime["Entry Rate"]) || 0;
-    const entrySuccess = parseFloat(lifetime["Entry Success Rate"]) || 0;
-    let entrying;
-    if (entryRate > 0 || entrySuccess > 0) {
-      const eRateScore = zScoreTo100(entryRate, 0.10, 0.03);     // 0.07 -> 28, 0.10 -> 50, 0.14 -> 79
-      const eSuccScore = zScoreTo100(entrySuccess, 0.50, 0.08);  // 0.42 -> 28, 0.50 -> 50, 0.58 -> 72
-      entrying = Math.round(eRateScore * 0.55 + eSuccScore * 0.45);
-    } else {
-      entrying = Math.round(
-        zScoreTo100(kpr, 0.68, 0.12) * 0.65 + zScoreTo100(rawWinRate, 50, 8) * 0.35,
-      );
-    }
-
-    // 3. Trading (Размены и командная игра): K/D + ассисты за раунд + низкая смертность
-    const survivalRatio = rawAvgDeaths > 0 ? rawAvgKills / rawAvgDeaths : rawKd;
-    const trKd = zScoreTo100(survivalRatio, 1.0, 0.18);
-    const trApr = zScoreTo100(apr, 0.21, 0.045);     // 0.16 -> 26, 0.21 -> 50, 0.26 -> 74
-    const trWr = zScoreTo100(rawWinRate, 50, 8);
-    const trading = Math.round(trKd * 0.45 + trApr * 0.35 + trWr * 0.20);
-
-    // 4. Opening (Влияние в начале раунда): активность в дуэлях + темп фрагов
-    let opening;
-    if (entryRate > 0) {
-      const opRate = zScoreTo100(entryRate, 0.10, 0.03);
-      const opImpact = zScoreTo100(kpr, 0.68, 0.11);
-      const opSuccess = zScoreTo100(entrySuccess || 0.5, 0.50, 0.09);
-      opening = Math.round(opRate * 0.45 + opImpact * 0.35 + opSuccess * 0.20);
-    } else {
-      opening = Math.round(
-        zScoreTo100(kpr, 0.68, 0.11) * 0.6 + zScoreTo100(rawWinRate, 50, 8) * 0.4,
-      );
-    }
-
-    // 5. Clutching (Клатчи): оставляем без изменений
-    const clutchingScore = computeClutchScore({
-      lifetime,
-      allMaps,
-      matches: avgStats?.totalMatches || 0,
-      rawKd,
+        assistRoundsSum += r;
+        totalMultiKills += triples + quadros + pentas;
+      }
     });
-
-    // 6. Sniping (Снайпинг): реальная доля убийств со снайперских винтовок
-    const sniperRatePerRound = parseFloat(lifetime["Sniper Kill Rate per Round"]) || 0;
-    const sniperKillShare = parseFloat(lifetime["Sniper Kill Rate"]) || 0;
-    let sniping;
-    if (sniperRatePerRound > 0 || sniperKillShare > 0) {
-      // Для рифлера Sniper Kill Rate ~0.02-0.05 (15-35 баллов), для мейн-AWP ~0.25-0.40 (75-95 баллов)
-      const snpRoundScore = zScoreTo100(sniperRatePerRound, 0.10, 0.07);
-      const snpShareScore = zScoreTo100(sniperKillShare, 0.14, 0.10);
-      sniping = Math.round(snpRoundScore * 0.55 + snpShareScore * 0.45);
-    } else {
-      const snipingBonus = rawHs < 38 ? 15 : 0;
-      sniping = Math.min(
-        Math.max(Math.round(zScoreTo100(rawKd, 1.05, 0.22) * 0.7 + snipingBonus), 0),
-        100,
-      );
-    }
-
-    // 7. Utility (Гранаты): урон гранатами + ослепления + частота бросков
-    const utilDmgPerRound = parseFloat(lifetime["Utility Damage per Round"]) || 0;
-    const enemiesFlashedPerRound = parseFloat(lifetime["Enemies Flashed per Round"]) || 0;
-    const flashesPerRound = parseFloat(lifetime["Flashes per Round"]) || 0;
-    const flashSuccessRate = parseFloat(lifetime["Flash Success Rate"]) || 0;
-    const hasUtilityStats =
-      utilDmgPerRound > 0 || enemiesFlashedPerRound > 0 || flashesPerRound > 0;
-
-    let utility;
-    if (hasUtilityStats) {
-      const dmgScore = zScoreTo100(utilDmgPerRound, 4.5, 1.8);
-      const flashEnemiesScore = zScoreTo100(enemiesFlashedPerRound, 0.25, 0.11);
-      const flashThrowScore = zScoreTo100(flashesPerRound, 0.34, 0.14);
-      const flashEffScore = zScoreTo100(flashSuccessRate, 0.50, 0.12);
-
-      utility = Math.round(
-        dmgScore * 0.45 +
-        flashEnemiesScore * 0.30 +
-        flashThrowScore * 0.15 +
-        flashEffScore * 0.10,
-      );
-    } else {
-      utility = Math.min(
-        Math.max(Math.round((adrVal / 90) * 70 + (rawWinRate / 100) * 30), 0),
-        100,
-      );
-    }
-
-    const metrics = [
-      { label: "Firepower", displayValue: `${firepower}`, score: firepower },
-      { label: "Entrying", displayValue: `${entrying}`, score: entrying },
-      { label: "Trading", displayValue: `${trading}`, score: trading },
-      { label: "Opening", displayValue: `${opening}`, score: opening },
-      {
-        label: "Clutching",
-        displayValue: `${clutchingScore}`,
-        score: clutchingScore,
-      },
-      { label: "Sniping", displayValue: `${sniping}`, score: sniping },
-      { label: "Utility", displayValue: `${utility}`, score: utility },
-    ];
-
-    return metrics;
   }
+
+  // Если в картах мультикиллов не было, пробуем взять из lifetime
+  if (totalMultiKills === 0) {
+    const lTriples = parseInt(lifetime["Total Triple Kills"] || "0", 10);
+    const lQuadros = parseInt(lifetime["Total Quadro Kills"] || "0", 10);
+    const lPentas = parseInt(lifetime["Total Penta Kills"] || "0", 10);
+    totalMultiKills = lTriples + lQuadros + lPentas;
+  }
+
+  const adrVal =
+    parseFloat(lifetime["ADR"]) ||
+    (adrRoundsSum > 0 ? weightedAdrSum / adrRoundsSum : 74);
+
+  const kpr =
+    extRounds > 0 && extKills > 0
+      ? extKills / extRounds
+      : rawAvgKills / 22;
+
+  const apr =
+    assistRoundsSum > 0 && totalAssists > 0
+      ? totalAssists / assistRoundsSum
+      : 0.21;
+
+  const baseRoundsForMk = extRounds || assistRoundsSum || 0;
+  const mkpr =
+    baseRoundsForMk > 0 && totalMultiKills > 0
+      ? totalMultiKills / baseRoundsForMk
+      : 0.045;
+
+  // 3. Firepower (Огневая мощь): ADR + KPR + Мультикиллы (без штрафа за смерти)
+  const fpAdr = zScoreTo100(adrVal, 74, 11);
+  const fpKpr = zScoreTo100(kpr, 0.68, 0.11);
+  const fpMk = zScoreTo100(mkpr, 0.045, 0.016);
+  const firepower = Math.round(fpAdr * 0.45 + fpKpr * 0.35 + fpMk * 0.2);
+
+  // 4. Entrying (Энтри-фраги): акцент на частоту заходов первым и темп
+  const entryRate = normalizeRate(lifetime["Entry Rate"]);
+  const entrySuccess = normalizeRate(lifetime["Entry Success Rate"]);
+  let entrying;
+  if (entryRate > 0 || entrySuccess > 0) {
+    const eRateScore = zScoreTo100(entryRate, 0.11, 0.035);
+    const ePaceScore = zScoreTo100(kpr, 0.68, 0.11);
+    const eSuccScore = zScoreTo100(entrySuccess || 0.5, 0.5, 0.09);
+    entrying = Math.round(
+      eRateScore * 0.65 + ePaceScore * 0.2 + eSuccScore * 0.15,
+    );
+  } else {
+    entrying = Math.round(
+      zScoreTo100(kpr, 0.68, 0.12) * 0.65 +
+        zScoreTo100(rawWinRate, 50, 8) * 0.35,
+    );
+  }
+
+  // 5. Trading (Размены и командная игра): ассисты + выживаемость/размен + винрейт
+  const survivalRatio = rawAvgDeaths > 0 ? rawAvgKills / rawAvgDeaths : rawKd;
+  const trApr = zScoreTo100(apr, 0.21, 0.045);
+  const trKd = zScoreTo100(survivalRatio, 1.0, 0.18);
+  const trWr = zScoreTo100(rawWinRate, 50, 8);
+  const trading = Math.round(trApr * 0.45 + trKd * 0.35 + trWr * 0.2);
+
+  // 6. Opening (Влияние в начале раунда): акцент на победу в первых дуэлях
+  let opening;
+  if (entryRate > 0 || entrySuccess > 0) {
+    const opSuccScore = zScoreTo100(entrySuccess || 0.5, 0.5, 0.085);
+    const opRateScore = zScoreTo100(entryRate, 0.11, 0.035);
+    const opKprScore = zScoreTo100(kpr, 0.68, 0.11);
+    opening = Math.round(
+      opSuccScore * 0.5 + opRateScore * 0.35 + opKprScore * 0.15,
+    );
+  } else {
+    opening = Math.round(
+      zScoreTo100(kpr, 0.68, 0.11) * 0.6 +
+        zScoreTo100(rawWinRate, 50, 8) * 0.4,
+    );
+  }
+
+  // 7. Clutching (Клатчи): использует существующую функцию computeClutchScore
+  const clutchingScore = computeClutchScore({
+    lifetime,
+    allMaps,
+    matches: avgStats?.totalMatches || 0,
+    rawKd,
+  });
+
+  // 8. Sniping (Снайпинг): откалиброван под реальную долю AWP-фрагов
+  const sniperRatePerRound = normalizeRate(
+    lifetime["Sniper Kill Rate per Round"],
+  );
+  const sniperKillShare = normalizeRate(lifetime["Sniper Kill Rate"]);
+  let sniping;
+  if (sniperRatePerRound > 0 || sniperKillShare > 0) {
+    const snpRoundScore = zScoreTo100(sniperRatePerRound, 0.15, 0.08);
+    const snpShareScore = zScoreTo100(sniperKillShare, 0.2, 0.12);
+    sniping = Math.round(snpRoundScore * 0.55 + snpShareScore * 0.45);
+  } else {
+    const snipingBonus = rawHs < 38 ? 15 : 0;
+    sniping = Math.min(
+      Math.max(
+        Math.round(zScoreTo100(rawKd, 1.05, 0.22) * 0.7 + snipingBonus),
+        0,
+      ),
+      100,
+    );
+  }
+
+  // 9. Utility (Гранаты): урон гранатами + ослепления + частота бросков
+  const utilDmgPerRound =
+    parseFloat(lifetime["Utility Damage per Round"]) || 0;
+  const enemiesFlashedPerRound =
+    parseFloat(lifetime["Enemies Flashed per Round"]) || 0;
+  const flashesPerRound = parseFloat(lifetime["Flashes per Round"]) || 0;
+  const flashSuccessRate = normalizeRate(lifetime["Flash Success Rate"]);
+  const hasUtilityStats =
+    utilDmgPerRound > 0 || enemiesFlashedPerRound > 0 || flashesPerRound > 0;
+
+  let utility;
+  if (hasUtilityStats) {
+    const dmgScore = zScoreTo100(utilDmgPerRound, 4.5, 1.8);
+    const flashEnemiesScore = zScoreTo100(enemiesFlashedPerRound, 0.25, 0.11);
+    const flashThrowScore = zScoreTo100(flashesPerRound, 0.34, 0.14);
+    const flashEffScore = zScoreTo100(flashSuccessRate, 0.5, 0.12);
+
+    utility = Math.round(
+      dmgScore * 0.45 +
+        flashEnemiesScore * 0.3 +
+        flashThrowScore * 0.15 +
+        flashEffScore * 0.1,
+    );
+  } else {
+    utility = Math.min(
+      Math.max(Math.round((adrVal / 90) * 70 + (rawWinRate / 100) * 30), 0),
+      100,
+    );
+  }
+
+  return [
+    { label: "Firepower", displayValue: `${firepower}`, score: firepower },
+    { label: "Entrying", displayValue: `${entrying}`, score: entrying },
+    { label: "Trading", displayValue: `${trading}`, score: trading },
+    { label: "Opening", displayValue: `${opening}`, score: opening },
+    {
+      label: "Clutching",
+      displayValue: `${clutchingScore}`,
+      score: clutchingScore,
+    },
+    { label: "Sniping", displayValue: `${sniping}`, score: sniping },
+    { label: "Utility", displayValue: `${utility}`, score: utility },
+  ];
+}
 
   function renderOverviewStats(container) {
     if (!container || !window.currentPlayerProfile) return;
