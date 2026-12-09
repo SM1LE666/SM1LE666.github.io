@@ -350,7 +350,7 @@
       sniping = 25;
     }
 
-    // 9. Utility (Гранаты): урон гранатами + ослепления + частота бросков
+    // 9. Utility (Гранаты): урон гранатами + ослепления + частота бросков.
     const utilDmgPerRound =
       parseFloat(lifetime["Utility Damage per Round"]) || 0;
     const flashesPerRound = parseFloat(lifetime["Flashes per Round"]) || 0;
