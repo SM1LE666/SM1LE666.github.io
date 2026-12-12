@@ -1096,27 +1096,6 @@ body.sidebar-open main {
   background: none;
   box-shadow: none;
 }
-.metrics-modal-body {
-  padding: 18px 22px 22px;
-  max-height: 450px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #ff5500 #141414;
-  /* Читаемый шрифт для текста; Orbitron оставлен для заголовков и ярлыков.
-     Можно задать свой через --font-body. */
-  font-family: var(
-    --font-body,
-    "Inter",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif
-  );
-  font-size: 0.95rem;
-  line-height: 1.65;
-  color: #e6e6e6;
-  -webkit-font-smoothing: antialiased;
-}
 .metrics-modal-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -1183,21 +1162,17 @@ body.sidebar-open main {
   box-shadow: 0 4px 12px #ff55004d;
 }
 .metric-detail-content {
-  font-family: var(
-    --font-body,
-    "Inter",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif
-  );
-  font-size: 0.95rem;
+  font-size: 0.8rem;
   line-height: 1.7;
   color: #e0e0e0;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.5px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #ff5500 #141414;
+  font-family: "Orbitron", sans-serif;
+  padding: 18px 22px 22px;
+  max-height: 450px;
+  -webkit-font-smoothing: antialiased;
 }
 .metric-detail-content h4,
 .metric-detail-content h5 {
@@ -2544,4 +2519,7 @@ body.sidebar-open main {
   .trends-modes {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+.loading-indicator {
+  font-family: "Orbitron", sans-serif;
 }
