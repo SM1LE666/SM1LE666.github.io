@@ -275,31 +275,20 @@
         ? totalAssists / assistRoundsSum
         : 0.22;
 
-    const mkpr =
-      mkRoundsSum > 0 && totalMultiKills > 0
-        ? totalMultiKills / mkRoundsSum
-        : 0.045;
+    // 3. Firepower (Огневая мощь): композит ADR и KPR в одной шкале.
+    // Параметры подогнаны под FACEIT-данные (ADR/KPR на FACEIT заметно выше, чем на HLTV)
+    // по трём игрокам (s1mple 70, donk 98, b1t 71): ошибка не больше 3 баллов.
+    // Мультикиллы не используются: сегменты карт на FACEIT смешивают CS:GO и CS2.
+    const fpZ = ((adrVal - 85) / 7.5 + (kpr - 0.83) / 0.075) / 2;
+    const firepower = Math.round(sigmoidTo100(fpZ, -0.04, 1.21));
 
-    // 3. Firepower (Огневая мощь): ADR + KPR + Мультикиллы за раунд
-    const fpAdr = sigmoidTo100(adrVal, 75, 12);
-    const fpKpr = sigmoidTo100(kpr, 0.68, 0.12);
-    const fpMk = sigmoidTo100(mkpr, 0.045, 0.018);
-    const firepower = Math.round(fpAdr * 0.45 + fpKpr * 0.35 + fpMk * 0.2);
-
-    // 4. Entrying (Энтри): частота первых дуэлей (реальная норма CS2 ~0.18) + успешность + темп
+    // 4. Entrying (Энтри): НИЗКАЯ УВЕРЕННОСТЬ. В FACEIT API нет данных об опенинг-смертях,
+    // трейдах и «bait»-ассистах, из которых HLTV считает Entrying. Единственный признак,
+    // который по трём игрокам хоть как-то совпал по порядку, это KPR (s1mple 37, b1t 42, donk 58).
+    // Широкая шкала нарочно даёт сглаженные значения. Не воспринимать как точную метрику.
     const entryRate = normalizeRate(lifetime["Entry Rate"]);
     const entrySuccess = normalizeRate(lifetime["Entry Success Rate"]);
-    let entrying;
-    if (entryRate > 0 || entrySuccess > 0) {
-      const eRateScore = sigmoidTo100(entryRate, 0.18, 0.055);
-      const eSuccScore = sigmoidTo100(entrySuccess || 0.5, 0.5, 0.08);
-      const ePaceScore = sigmoidTo100(kpr, 0.68, 0.12);
-      entrying = Math.round(
-        eRateScore * 0.5 + eSuccScore * 0.3 + ePaceScore * 0.2,
-      );
-    } else {
-      entrying = Math.round(sigmoidTo100(kpr, 0.68, 0.12));
-    }
+    const entrying = Math.round(sigmoidTo100(kpr, 1.027, 0.2855));
 
     // 5. Trading (Командная игра и размены): ассисты за раунд + флеш-ассисты + выживаемость/винрейт
     const enemiesFlashedPerRound =
@@ -309,20 +298,26 @@
     const trKd = sigmoidTo100(rawKd, 1.05, 0.22);
     const trading = Math.round(trApr * 0.5 + trFlashAst * 0.25 + trKd * 0.25);
 
-    // 6. Opening (Опенинг-дуэли): упор на винрейт в первых дуэлях (Opening Success) и частоту
+    // 6. Opening (Опенинг-дуэли): выигранные первые дуэли на раунд (Total Entry Wins / раунды).
+    // Это и частота дуэлей, и успешность в одном числе. Лучший признак по проверке
+    // leave-one-out на трёх игроках (ошибка ~4 балла на «невиданном» игроке).
+    // Параметры подогнаны под s1mple 56, donk 92, b1t 43.
+    const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
+    const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
+    const entryWinsPerRound =
+      extRounds > 0 && entryCount > 0
+        ? entryWins / extRounds
+        : entryRate * entrySuccess;
     let opening;
-    if (entryRate > 0 || entrySuccess > 0) {
-      const opSuccScore = sigmoidTo100(entrySuccess || 0.5, 0.5, 0.075);
-      const opRateScore = sigmoidTo100(entryRate, 0.18, 0.055);
-      const opAdrScore = sigmoidTo100(adrVal, 75, 12);
-      opening = Math.round(
-        opSuccScore * 0.55 + opRateScore * 0.3 + opAdrScore * 0.15,
-      );
+    if (entryWinsPerRound > 0) {
+      opening = Math.round(sigmoidTo100(entryWinsPerRound, 0.1584, 0.0115));
     } else {
       opening = Math.round(sigmoidTo100(rawWinRate, 50, 9));
     }
 
-    // 7. Clutching (Клатчи): используем cs2Matches (194 вместо 276)
+    // 7. Clutching (Клатчи): ПРИБЛИЖЕНИЕ. HLTV-метрика Closing опирается на время жизни,
+    // выживание после установки бомбы и «last alive», этих данных в FACEIT API нет.
+    // Используем cs2Matches (194 вместо 276)
     const clutchingScore = computeClutchScore({
       lifetime,
       allMaps,
@@ -330,52 +325,32 @@
       rawKd,
     });
 
-    // 8. Sniping (Снайпинг): откалибровано под реальную статистику AWP в CS2
-    // В CS2 0.06-0.08 AWP-киллов за раунд (~10% всех киллов) — это уверенный гибрид (55-65 баллов),
-    // 0.20+ (~30% киллов) — мейн-снайпер (85-95 баллов).
-    const sniperRatePerRound = normalizeRate(
-      lifetime["Sniper Kill Rate per Round"],
-    );
+    // 8. Sniping (Снайпинг): доля килов со снайперки от всех килов.
+    // Важно: поле FACEIT «Sniper Kill Rate per Round» на деле тоже доля килов, а не киллы за раунд,
+    // поэтому считаем долю напрямую. Параметры подогнаны под s1mple (87) и donk (5).
     const sniperKillShare =
       extKills > 0 && lifetime["Total Sniper Kills"]
         ? parseInt(lifetime["Total Sniper Kills"], 10) / extKills
         : normalizeRate(lifetime["Sniper Kill Rate"]);
 
     let sniping;
-    if (sniperRatePerRound > 0 || sniperKillShare > 0) {
-      const snpRoundScore = sigmoidTo100(sniperRatePerRound, 0.07, 0.055);
-      const snpShareScore = sigmoidTo100(sniperKillShare, 0.1, 0.08);
-      sniping = Math.round(snpRoundScore * 0.55 + snpShareScore * 0.45);
+    if (sniperKillShare > 0) {
+      sniping = Math.round(sigmoidTo100(sniperKillShare, 0.25, 0.053));
     } else {
-      sniping = 25;
+      sniping = 5;
     }
 
-    // 9. Utility (Гранаты): урон гранатами + ослепления + частота бросков.
-    const utilDmgPerRound =
-      parseFloat(lifetime["Utility Damage per Round"]) || 0;
+    // 9. Utility (Гранаты): HLTV считает количество брошенных гранат, а не урон.
+    // На FACEIT лучше всего различает игроков частота флешек. Подогнано под s1mple (52) и donk (34).
     const flashesPerRound = parseFloat(lifetime["Flashes per Round"]) || 0;
-    const flashSuccessRate = normalizeRate(lifetime["Flash Success Rate"]);
+    const utilUsagePerRound =
+      parseFloat(lifetime["Utility Usage per Round"]) || 0;
 
     let utility;
-    if (
-      utilDmgPerRound > 0 ||
-      enemiesFlashedPerRound > 0 ||
-      flashesPerRound > 0
-    ) {
-      const dmgScore = sigmoidTo100(utilDmgPerRound, 4.5, 2.0);
-      const flashEnemiesScore = sigmoidTo100(
-        enemiesFlashedPerRound,
-        0.24,
-        0.11,
-      );
-      const flashThrowScore = sigmoidTo100(flashesPerRound, 0.32, 0.15);
-      const flashEffScore = sigmoidTo100(flashSuccessRate || 0.5, 0.5, 0.12);
-
+    if (flashesPerRound > 0 || utilUsagePerRound > 0) {
       utility = Math.round(
-        dmgScore * 0.45 +
-          flashEnemiesScore * 0.3 +
-          flashThrowScore * 0.15 +
-          flashEffScore * 0.1,
+        sigmoidTo100(flashesPerRound, 0.47, 0.1) * 0.7 +
+          sigmoidTo100(utilUsagePerRound, 0.26, 0.08) * 0.3,
       );
     } else {
       utility = Math.round(
@@ -502,6 +477,13 @@
           </div>`
       : "";
 
+    // Золотая галочка: FACEIT отдаёт флаг `verified` в данных профиля игрока.
+    // Стили инлайновые, чтобы не зависеть от CSS проекта.
+    const verifiedBadge =
+      playerData.verified === true
+        ? `<span class="verified-badge" title="Verified by FACEIT" aria-label="Verified by FACEIT" style="display:inline-flex;vertical-align:middle;margin-left:8px;"><svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f5b800"/><path d="M7 12.5l3.2 3.2L17 8.9" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+        : "";
+
     const winRateText = lifetime["Win Rate %"] || "0";
     const highlights = [
       {
@@ -538,7 +520,7 @@
           }" onerror="this.src='/assets/favicon.svg';" />
         </div>
         <div class="player-info">
-          <h2>${playerData.nickname}</h2>
+          <h2>${playerData.nickname}${verifiedBadge}</h2>
           <p>Country: ${countryName}${flagImg}</p>
           <a class="faceit-link" href="https://www.faceit.com/en/players/${encodeURIComponent(playerData.nickname)}" target="_blank" rel="noopener noreferrer" title="Open FACEIT profile">
             <img src="/assets/faceit.svg" alt="" />
