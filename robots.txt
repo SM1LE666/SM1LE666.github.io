@@ -1,4 +1,12 @@
+# FACEIT Analyze: https://fanalyze.vercel.app/
+# Crawling is open to everyone, including search engines and AI search/assistant bots.
+
 User-agent: *
 Allow: /
 
-Sitemap: https://faceitanalyze.me/sitemap.xml
+# Player profiles (/player/<nickname>) are generated on demand from the FACEIT API,
+# so each crawler request can cost an API call. If you ever hit rate limits,
+# uncomment the next line to keep bots away from them (they are not in the sitemap):
+# Disallow: /player/
+
+Sitemap: https://fanalyze.vercel.app/sitemap.xml

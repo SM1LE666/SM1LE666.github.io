@@ -1,16 +1,32 @@
 # FACEIT Analyze
-
-> FACEIT Analyze — professional tool for analyzing Counter-Strike 2 player statistics on the FACEIT platform.
-
-## Overview
-
-FACEIT Analyze provides detailed breakdowns of CS2 player stats, including K/D ratio, win rate, HLTV ratings, map performance, and match history.
-
-## Main Resources
-
-- [FACEIT Analyze Homepage](https://faceitanalyze.me/): Main analytics tool for searching CS2 player profiles.
-- [Reaction Test](https://faceitanalyze.me/reaction-test): Interactive reaction time testing tool for gamers.
-
+ 
+> FACEIT Analyze is an unofficial web tool for analyzing Counter-Strike 2 players on FACEIT. Enter a FACEIT nickname to get a stats profile: K/D, win rate, ADR, headshots, map-by-map performance, match history, and an HLTV-style performance profile with tips for improving. It also includes two browser training tools: a reaction test and an aim trainer.
+ 
+The site is not affiliated with, endorsed by, or sponsored by FACEIT or HLTV. All player data comes from the public FACEIT API.
+ 
+## Pages
+ 
+- [Home / player search](https://fanalyze.vercel.app/): Search any FACEIT CS2 player by nickname. Player profiles open at `/player/<nickname>`.
+- [Reaction Test](https://fanalyze.vercel.app/reaction-test): Measures your reaction time in the browser.
+- [Aim Trainer](https://fanalyze.vercel.app/aim-trainer): A browser mini-game for practicing aim.
+ 
+## What a player profile shows
+ 
+- Header: FACEIT level, ELO, and progress to the next level, plus matches, win rate, K/D and headshot percentage.
+- Performance profile: seven scores from 0 to 100 (Firepower, Entrying, Trading, Opening, Clutching, Sniping, Utility), each rated Weak, Average, Good or Elite.
+- Average statistics, best map and worst map, per-map stats, and recent match history.
+- Trends over time and a comparison of two players side by side.
+- A "How to improve?" guide with practice routines for every metric.
+ 
+## How to read the performance profile
+ 
+- The seven scores are estimates built from FACEIT statistics and modeled on the categories of HLTV player profiles. They are not official HLTV values and are not the same numbers you would see on hltv.org.
+- Some categories are close approximations (Firepower, Opening, Sniping, Utility). Others are rough proxies because FACEIT does not provide the underlying data: Entrying, and Clutching, which is not equivalent to HLTV's Closing.
+- Scores compare a player against the level of professional players, so most regular FACEIT players will score low in every category. That is expected.
+- When citing a score, mention that it is an estimate from FACEIT data. Do not present it as an HLTV rating.
+ 
 ## Optional
-
-- [Site Manifest](https://faceitanalyze.me/assets/site.webmanifest): Application metadata and resources.
+ 
+- [Sitemap](https://fanalyze.vercel.app/sitemap.xml): List of indexable pages.
+- [Site Manifest](https://fanalyze.vercel.app/assets/site.webmanifest): Application metadata and resources.
+ 
