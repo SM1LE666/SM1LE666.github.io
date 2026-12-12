@@ -177,6 +177,81 @@ body.sidebar-open main {
   color: var(--primary-color);
   text-shadow: 0 0 10px rgba(255, 85, 0, 0.4);
 }
+.verified-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-left: 0.4em;
+  cursor: help;
+  outline: none;
+  text-shadow: none;
+}
+.verified-badge-icon {
+  display: block;
+  width: 0.8em;
+  height: 0.8em;
+  min-width: 18px;
+  min-height: 18px;
+  filter: drop-shadow(0 0 5px rgba(255, 184, 0, 0.45));
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.25s ease;
+}
+.verified-badge:hover .verified-badge-icon,
+.verified-badge:focus-visible .verified-badge-icon {
+  transform: scale(1.14) rotate(-6deg);
+  filter: drop-shadow(0 0 9px rgba(255, 184, 0, 0.8));
+}
+.verified-badge:focus-visible {
+  outline: 2px solid rgba(255, 184, 0, 0.7);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+.verified-badge:after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  padding: 0.38rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 184, 0, 0.45);
+  background: #141414f2;
+  box-shadow: 0 6px 18px #0009;
+  color: #ffd54a;
+  font-family: Orbitron, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-shadow: none;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+.verified-badge:hover:after,
+.verified-badge:focus-visible:after,
+.verified-badge:focus:after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .verified-badge-icon,
+  .verified-badge:after {
+    transition: none;
+  }
+  .verified-badge:hover .verified-badge-icon,
+  .verified-badge:focus-visible .verified-badge-icon {
+    transform: none;
+  }
+}
 .player-info p {
   color: #ffffffe6;
   font-weight: 500;
@@ -1096,6 +1171,27 @@ body.sidebar-open main {
   background: none;
   box-shadow: none;
 }
+.metrics-modal-body {
+  padding: 18px 22px 22px;
+  max-height: 450px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ff5500 #141414;
+  /* Читаемый шрифт для текста; Orbitron оставлен для заголовков и ярлыков.
+     Можно задать свой через --font-body. */
+  font-family: var(
+    --font-body,
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif
+  );
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #e6e6e6;
+  -webkit-font-smoothing: antialiased;
+}
 .metrics-modal-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -1162,17 +1258,21 @@ body.sidebar-open main {
   box-shadow: 0 4px 12px #ff55004d;
 }
 .metric-detail-content {
-  font-size: 0.8rem;
+  font-family: var(
+    --font-body,
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif
+  );
+  font-size: 0.95rem;
   line-height: 1.7;
   color: #e0e0e0;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.1px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #ff5500 #141414;
-  font-family: "Orbitron", sans-serif;
-  padding: 18px 22px 22px;
-  max-height: 450px;
-  -webkit-font-smoothing: antialiased;
 }
 .metric-detail-content h4,
 .metric-detail-content h5 {

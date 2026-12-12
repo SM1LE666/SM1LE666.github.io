@@ -478,10 +478,13 @@
       : "";
 
     // Золотая галочка: FACEIT отдаёт флаг `verified` в данных профиля игрока.
-    // Стили инлайновые, чтобы не зависеть от CSS проекта.
+    // Оформление (размер, свечение, подсказка) лежит в styles.profile.css (.verified-badge).
+    // Подсказка берётся из data-tip, tabindex нужен, чтобы она открывалась тапом на телефоне.
+    const VERIFIED_SEAL_PATH =
+      "M12.00 0.75 L12.58 0.89 L13.13 1.28 L13.61 1.83 L14.04 2.39 L14.45 2.85 L14.89 3.11 L15.40 3.15 L16.00 3.02 L16.68 2.82 L17.39 2.67 L18.06 2.67 L18.61 2.90 L19.00 3.36 L19.21 3.99 L19.28 4.72 L19.30 5.43 L19.37 6.04 L19.56 6.50 L19.95 6.84 L20.51 7.09 L21.18 7.32 L21.84 7.62 L22.38 8.01 L22.70 8.52 L22.74 9.12 L22.54 9.76 L22.17 10.39 L21.77 10.97 L21.46 11.50 L21.35 12.00 L21.46 12.50 L21.77 13.03 L22.17 13.61 L22.54 14.24 L22.74 14.88 L22.70 15.48 L22.38 15.99 L21.84 16.38 L21.18 16.68 L20.51 16.91 L19.95 17.16 L19.56 17.50 L19.37 17.96 L19.30 18.57 L19.28 19.28 L19.21 20.01 L19.00 20.64 L18.61 21.10 L18.06 21.33 L17.39 21.33 L16.68 21.18 L16.00 20.98 L15.40 20.85 L14.89 20.89 L14.45 21.15 L14.04 21.61 L13.61 22.17 L13.13 22.72 L12.58 23.11 L12.00 23.25 L11.42 23.11 L10.87 22.72 L10.39 22.17 L9.96 21.61 L9.55 21.15 L9.11 20.89 L8.60 20.85 L8.00 20.98 L7.32 21.18 L6.61 21.33 L5.94 21.33 L5.39 21.10 L5.00 20.64 L4.79 20.01 L4.72 19.28 L4.70 18.57 L4.63 17.96 L4.44 17.50 L4.05 17.16 L3.49 16.91 L2.82 16.68 L2.16 16.38 L1.62 15.99 L1.30 15.48 L1.26 14.88 L1.46 14.24 L1.83 13.61 L2.23 13.03 L2.54 12.50 L2.65 12.00 L2.54 11.50 L2.23 10.97 L1.83 10.39 L1.46 9.76 L1.26 9.12 L1.30 8.52 L1.62 8.01 L2.16 7.62 L2.82 7.32 L3.49 7.09 L4.05 6.84 L4.44 6.50 L4.63 6.04 L4.70 5.43 L4.72 4.72 L4.79 3.99 L5.00 3.36 L5.39 2.90 L5.94 2.67 L6.61 2.67 L7.32 2.82 L8.00 3.02 L8.60 3.15 L9.11 3.11 L9.55 2.85 L9.96 2.39 L10.39 1.83 L10.87 1.28 L11.42 0.89Z";
     const verifiedBadge =
       playerData.verified === true
-        ? `<span class="verified-badge" title="Verified by FACEIT" aria-label="Verified by FACEIT" style="display:inline-flex;vertical-align:middle;margin-left:8px;"><svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f5b800"/><path d="M7 12.5l3.2 3.2L17 8.9" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+        ? `<span class="verified-badge" role="img" tabindex="0" data-tip="Verified by FACEIT" aria-label="Verified by FACEIT"><svg class="verified-badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${VERIFIED_SEAL_PATH}" fill="#f2a900" stroke="#b97a00" stroke-width=".7" stroke-linejoin="round"/><path d="${VERIFIED_SEAL_PATH}" fill="#ffd54a" transform="translate(12 12) scale(.86) translate(-12 -12)"/><ellipse cx="9.3" cy="7.4" rx="4.4" ry="2.1" transform="rotate(-32 9.3 7.4)" fill="#fff" opacity=".35"/><path d="M7.6 12.4l3 3 5.9-6.1" fill="none" stroke="#2a1b00" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
         : "";
 
     const winRateText = lifetime["Win Rate %"] || "0";
