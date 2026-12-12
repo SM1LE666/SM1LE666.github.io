@@ -960,7 +960,9 @@ body.sidebar-open main {
 .metric-item:hover {
   transform: translateY(-2px);
   border-color: var(--primary-color);
-box-shadow: 0 10px 25px #0006, 0 0 20px #ff55004d;
+  box-shadow:
+    0 10px 25px #0006,
+    0 0 20px #ff55004d;
 }
 .metric-item-top {
   display: flex;
@@ -1095,25 +1097,60 @@ box-shadow: 0 10px 25px #0006, 0 0 20px #ff55004d;
   box-shadow: none;
 }
 .metrics-modal-body {
-  padding: 16px 20px;
+  padding: 18px 22px 22px;
   max-height: 450px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ff5500 #141414;
+  /* Читаемый шрифт для текста; Orbitron оставлен для заголовков и ярлыков.
+     Можно задать свой через --font-body. */
+  font-family: var(
+    --font-body,
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif
+  );
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #e6e6e6;
+  -webkit-font-smoothing: antialiased;
+}
+.metrics-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+.metrics-modal-body::-webkit-scrollbar-track {
+  background: #141414;
+}
+.metrics-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 85, 0, 0.7);
+  border-radius: 3px;
 }
 .metric-lead {
-    font-weight: 550;
-    color: #ffffff;
-    background: linear-gradient(135deg, rgba(255, 85, 0, 0.18), rgba(20, 20, 20, 0.6));
-    border-left: 3px solid var(--primary-color, #ff5500);
-    padding: 0.8rem;
-    border-radius: 10px;
-    line-height: 1.5;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: #ffffff;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 85, 0, 0.18),
+    rgba(20, 20, 20, 0.6)
+  );
+  border-left: 3px solid var(--primary-color, #ff5500);
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .metrics-list {
   list-style: none;
   padding: 0;
   margin: 0;
   font-family: Orbitron, sans-serif;
-  color: #f50;
+  font-size: 0.82rem;
+  letter-spacing: 0.6px;
+  color: #f2f2f2;
 }
 .metrics-list-item {
   position: relative;
@@ -1122,14 +1159,17 @@ box-shadow: 0 10px 25px #0006, 0 0 20px #ff55004d;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
   padding: 12px 14px;
   margin-bottom: 8px;
   background:
     radial-gradient(100% 100% at 50% 0%, #ff55000d, #12121299), #141414;
+  border: 1px solid rgba(255, 85, 0, 0.18);
   border-radius: 8px;
   cursor: pointer;
   transition:
     background 0.2s,
+    border-color 0.2s,
     transform 0.1s;
 }
 .metrics-list-item * {
@@ -1143,14 +1183,64 @@ box-shadow: 0 10px 25px #0006, 0 0 20px #ff55004d;
   box-shadow: 0 4px 12px #ff55004d;
 }
 .metric-detail-content {
-    font-size: 13px;
-    line-height: 1.6;
-    color: #f50;
-    font-family: Orbitron, sans-serif;
-    letter-spacing: 0.8px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #ff5500 #141414;
+  font-family: var(
+    --font-body,
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif
+  );
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #e0e0e0;
+  letter-spacing: 0.1px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ff5500 #141414;
+}
+.metric-detail-content h4,
+.metric-detail-content h5 {
+  margin: 1.2rem 0 0.55rem;
+  padding-bottom: 0.35rem;
+  font-family: Orbitron, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #f50;
+  border-bottom: 1px solid rgba(255, 85, 0, 0.22);
+}
+.metric-detail-content h4:first-child,
+.metric-detail-content h5:first-child {
+  margin-top: 0;
+}
+.metric-detail-content strong,
+.metric-detail-content b {
+  font-weight: 700;
+  color: #fff;
+}
+.metric-detail-content ul,
+.metric-detail-content ol {
+  margin: 0 0 0.9rem;
+  padding-left: 1.25rem;
+}
+.metric-detail-content li {
+  margin-bottom: 0.45rem;
+  padding-left: 0.15rem;
+}
+.metric-detail-content li::marker {
+  color: #f50;
+}
+@media (max-width: 768px) {
+  .metrics-modal-body {
+    padding: 14px 16px 18px;
+    font-size: 0.92rem;
+  }
+  .metric-detail-content {
+    font-size: 0.92rem;
+    line-height: 1.65;
+  }
 }
 .how-to-improve {
   margin: 0 0 0 auto;
@@ -1174,11 +1264,80 @@ box-shadow: 0 10px 25px #0006, 0 0 20px #ff55004d;
   transform: translateY(-1px);
 }
 .metric-detail-content a {
-  color: #f50;
-  font-weight: bolder;
+  color: #ff7b33;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 85, 0, 0.45);
+  text-underline-offset: 3px;
+}
+.metric-detail-content a:hover {
+  color: #ff9a5c;
+  text-decoration-color: currentColor;
 }
 .metric-detail-content p {
-  margin-bottom: 7px;
+  margin: 0 0 0.85rem;
+}
+.metric-detail-content p:last-child {
+  margin-bottom: 0;
+}
+.metric-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+.metric-detail-content .metric-tip {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: start;
+  margin: 0;
+}
+.metric-tip-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 0.12rem;
+  border-radius: 50%;
+  font-family: Orbitron, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #f50;
+  background: rgba(255, 85, 0, 0.12);
+  border: 1px solid rgba(255, 85, 0, 0.4);
+}
+.metric-tip-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.metric-detail-content code {
+  padding: 0.1rem 0.4rem;
+  font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 0.82em;
+  color: #ffb27a;
+  background: #00000066;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  /* команда не рвётся посреди слова: переносится целиком, при нехватке ширины скроллится */
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-x: auto;
+  vertical-align: bottom;
+  scrollbar-width: none;
+}
+.metric-detail-content code::-webkit-scrollbar {
+  display: none;
+}
+.metrics-list-item .icon-arrow {
+  font-size: 0.75rem;
+  color: #f50;
+  transition: transform 0.2s ease;
+}
+.metrics-list-item:hover .icon-arrow {
+  transform: translateX(3px);
 }
 .stats-grid {
   display: grid;

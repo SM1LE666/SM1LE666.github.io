@@ -39,14 +39,25 @@
   );
   const LEETIFY = externalLink("https://leetify.com/", "Leetify");
 
-  // Собираем HTML: короткое вступление + блоки с пронумерованными советами
+  // Консольные команды (sv_...) выделяем моноширинным шрифтом
+  const formatTip = (tip) =>
+    tip.replace(/\b(sv_[a-z_]+(?: \d+)?)/g, "<code>$1</code>");
+
+  // Собираем HTML: короткое вступление + блоки с пронумерованными советами.
+  // Номер вынесен в отдельный значок, чтобы текст советов выравнивался по левому краю.
   const buildContent = (lead, sections) => {
     const intro = `<p class="metric-lead">${lead}</p>`;
     const blocks = sections
       .map(
         ([title, tips]) =>
-          `<h4>${title}</h4>` +
-          tips.map((tip, i) => `<p>${i + 1}. ${tip}</p>`).join(""),
+          `<h4>${title}</h4><div class="metric-tips">` +
+          tips
+            .map(
+              (tip, i) =>
+                `<p class="metric-tip"><span class="metric-tip-num">${i + 1}</span><span class="metric-tip-text">${formatTip(tip)}</span></p>`,
+            )
+            .join("") +
+          `</div>`,
       )
       .join("");
     return intro + blocks;
@@ -120,7 +131,7 @@
             "Teamwork",
             [
               "Double-peek angles with your teammate to overwhelm the defender: one clears the wide part, the other covers the close part.",
-              "Communicate who goes first and who trades. A simple call like \"I'm trading\" removes the hesitation that costs seconds.",
+              'Communicate who goes first and who trades. A simple call like "I\'m trading" removes the hesitation that costs seconds.',
               `Review your demos with a tool such as ${LEETIFY} to see how many of your teammates' deaths you actually traded, and where you were standing when you didn't.`,
             ],
           ],
