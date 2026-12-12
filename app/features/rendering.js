@@ -178,6 +178,16 @@
     return Math.min(Math.max(score, 0), 100);
   }
 
+  // Сигмоида с «мягким» нижним хвостом. В проверенной на данных зоне (до одного scale
+  // ниже среднего) это обычная сигмоида, дальше вниз z растёт в tailSlope раз медленнее,
+  // чтобы пассивный игрок с нормальной успешностью не получал 0-1.
+  function sigmoidSoftTail(value, mean, scale, tailSlope = 1 / 3) {
+    if (!Number.isFinite(value) || scale <= 0) return 50;
+    let z = (value - mean) / scale;
+    if (z < -1) z = -1 + (z + 1) * tailSlope;
+    return Math.min(Math.max(100 / (1 + Math.exp(-z)), 0), 100);
+  }
+
   function normalizeRate(val) {
     const num = parseFloat(val);
     if (!Number.isFinite(num) || num <= 0) return 0;
@@ -301,7 +311,8 @@
     // 6. Opening (Опенинг-дуэли): выигранные первые дуэли на раунд (Total Entry Wins / раунды).
     // Это и частота дуэлей, и успешность в одном числе. Лучший признак по проверке
     // leave-one-out на трёх игроках (ошибка ~4 балла на «невиданном» игроке).
-    // Параметры подогнаны под s1mple 56, donk 92, b1t 43.
+    // Параметры подогнаны под s1mple 56, donk 92, b1t 43, r1nkle 62 (коридор 0.155-0.185).
+    // Ниже этого коридора калибровки нет: хвост сглажен (sigmoidSoftTail), значения там ориентировочные.
     const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
     const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
     const entryWinsPerRound =
@@ -310,7 +321,7 @@
         : entryRate * entrySuccess;
     let opening;
     if (entryWinsPerRound > 0) {
-      opening = Math.round(sigmoidTo100(entryWinsPerRound, 0.1584, 0.0115));
+      opening = Math.round(sigmoidSoftTail(entryWinsPerRound, 0.1584, 0.0115));
     } else {
       opening = Math.round(sigmoidTo100(rawWinRate, 50, 9));
     }
