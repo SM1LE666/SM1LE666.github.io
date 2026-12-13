@@ -333,12 +333,14 @@
     const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
     const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
     const entrySuccessExact =
-      entryCount > 0 ? entryWins / entryCount : entrySuccess || 0.5205;
-    const entZ =
-      ((kpr - 0.7646) / 0.1281 -
-        (0.5 * (entrySuccessExact - 0.5205)) / 0.0724) /
-      1.5;
-    const entrying = Math.round(sigmoidTo100(entZ, 0.8466, 1.0388));
+      entryCount > 0 ? entryWins / entryCount : entrySuccess || 0.5;
+
+    const entRaw =
+      0.65 * ((entryRate - 0.14) / 0.06) +
+      0.25 * ((entrySuccessExact - 0.5) / 0.1) +
+      0.1 * ((kpr - 0.72) / 0.1);
+
+    const entrying = Math.round(sigmoidTo100(entRaw, 0, 0.85));
 
     // 5. Trading (Командная игра и размены): ассисты за раунд + флеш-ассисты + выживаемость/винрейт
     const enemiesFlashedPerRound =
@@ -354,9 +356,6 @@
 
     // 6. Opening (Опенинг-дуэли): выигранные первые дуэли на раунд (Total Entry Wins / раунды).
     // Это и частота дуэлей, и успешность в одном числе. Лучший признак по проверке
-    // leave-one-out на трёх игроках (ошибка ~4 балла на «невиданном» игроке).
-    // Параметры подогнаны под s1mple 56, donk 92, b1t 43, r1nkle 62 (коридор 0.155-0.185).
-    // Ниже этого коридора калибровки нет: хвост сглажен (sigmoidSoftTail), значения там ориентировочные.
     const entryWinsPerRound =
       extRounds > 0 && entryCount > 0
         ? entryWins / extRounds
