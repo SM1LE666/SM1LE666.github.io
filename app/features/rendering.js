@@ -235,7 +235,7 @@
         : window.FaceitAPI?.getAllMapsStats?.(rawSegments) || []
     ).filter((m) => !m.mode || m.mode === "5v5");
 
-    // 1. Базовые метрики (используем Total Matches для CS2-статистики)
+    // 1. Базовые метрики
     const cs2Matches =
       parseInt(lifetime["Total Matches"], 10) ||
       parseInt(avgStats.totalMatches, 10) ||
@@ -268,19 +268,12 @@
     let assistRoundsSum = 0;
     let weightedAdrSum = 0;
     let adrRoundsSum = 0;
-    let totalMultiKills = 0;
-    let mkRoundsSum = 0;
 
     allMaps.forEach((m) => {
       const s = m.stats || m;
       const r = parseInt(s.rounds ?? s.Rounds ?? 0, 10) || 0;
       const adr = parseFloat(s.adr ?? s.ADR ?? 0) || 0;
       const assists = parseInt(s.assists ?? s.Assists ?? 0, 10) || 0;
-      const triples =
-        parseInt(s.tripleKills ?? s["Triple Kills"] ?? 0, 10) || 0;
-      const quadros =
-        parseInt(s.quadroKills ?? s["Quadro Kills"] ?? 0, 10) || 0;
-      const pentas = parseInt(s.pentaKills ?? s["Penta Kills"] ?? 0, 10) || 0;
 
       if (r > 0) {
         if (adr > 0) {
@@ -289,18 +282,8 @@
         }
         totalAssists += assists;
         assistRoundsSum += r;
-        totalMultiKills += triples + quadros + pentas;
-        mkRoundsSum += r;
       }
     });
-
-    if (totalMultiKills === 0) {
-      totalMultiKills =
-        (parseInt(lifetime["Total Triple Kills"], 10) || 0) +
-        (parseInt(lifetime["Total Quadro Kills"], 10) || 0) +
-        (parseInt(lifetime["Total Penta Kills"], 10) || 0);
-      mkRoundsSum = extRounds;
-    }
 
     const adrVal =
       parseFloat(lifetime["ADR"]) ||
@@ -314,62 +297,54 @@
         ? totalAssists / assistRoundsSum
         : 0.22;
 
-    // 3. Firepower (Огневая мощь): композит ADR и KPR в одной шкале.
-    // Параметры подогнаны под FACEIT-данные (ADR/KPR на FACEIT заметно выше, чем на HLTV)
-    // по трём игрокам (s1mple 70, donk 98, b1t 71): ошибка не больше 3 баллов.
-    // Мультикиллы не используются: сегменты карт на FACEIT смешивают CS:GO и CS2.
+    // 3. Firepower: ADR + KPR
     const fpZ = ((adrVal - 85) / 7.5 + (kpr - 0.83) / 0.075) / 2;
     const firepower = Math.round(sigmoidTo100(fpZ, -0.04, 1.21));
 
-    // 4. Entrying (Энтри): НИЗКАЯ УВЕРЕННОСТЬ. В FACEIT API нет данных об опенинг-смертях,
-    // трейдах и «bait»-ассистах, из которых HLTV считает Entrying. По четырём про лучше всего
-    // совпало сочетание «высокий KPR, но невысокая успешность первых дуэлей» (HLTV Entrying
-    // растёт у тех, кто чаще и охотнее открывает раунд и погибает на этом). Совпадение выше
-    // случайного по проверке перемешанными метками, но выборка из 4 игроков очень мала.
-    // Вес успешности дуэлей 0.5 (а не 1) нарочно: при полном весе коэффициент, подобранный по
-    // про с почти одинаковой успешностью, раздувается на обычных игроках (оценки 2-95).
+    // 4. Opening (аналог HLTV Opening Attempts: активность в первых дуэлях)
     const entryRate = normalizeRate(lifetime["Entry Rate"]);
     const entrySuccess = normalizeRate(lifetime["Entry Success Rate"]);
     const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
     const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
+
+    const openingRate =
+      entryRate > 0
+        ? entryRate
+        : extRounds > 0 && entryCount > 0
+          ? entryCount / extRounds
+          : 0;
+
+    const opening =
+      openingRate > 0
+        ? Math.round(sigmoidSoftTail(openingRate, 0.14, 0.05))
+        : Math.round(sigmoidTo100(rawWinRate, 50, 9));
+
+    // 5. Entrying (реализация первых дуэлей и темп фрагов)
     const entrySuccessExact =
       entryCount > 0 ? entryWins / entryCount : entrySuccess || 0.5;
+    const entryWinsPerRound =
+      extRounds > 0 && entryWins > 0
+        ? entryWins / extRounds
+        : openingRate * entrySuccessExact;
 
-    const entZ =
-      0.65 * ((entryRate - 0.14) / 0.06) +
-      0.25 * ((entrySuccessExact - 0.5) / 0.1) +
-      0.1 * ((kpr - 0.72) / 0.1);
+    const entRaw =
+      0.65 * ((entrySuccessExact - 0.5) / 0.1) +
+      0.25 * ((entryWinsPerRound - 0.07) / 0.03) +
+      0.1 * ((kpr - 0.75) / 0.1);
 
-    const entrying = Math.round(sigmoidTo100(entZ, 0, 0.85));
+    const entrying = Math.round(sigmoidTo100(entRaw, 0, 0.85));
 
-    // 5. Trading (Командная игра и размены): ассисты за раунд + флеш-ассисты + выживаемость/винрейт
+    // 6. Trading (командная поддержка: ассисты за раунд + ослепления)
     const enemiesFlashedPerRound =
       parseFloat(lifetime["Enemies Flashed per Round"]) || 0;
     const trApr = sigmoidTo100(apr, 0.22, 0.05);
     const trFlashAst = sigmoidTo100(enemiesFlashedPerRound, 0.24, 0.12);
-    const trKd = sigmoidTo100(rawKd, 1.05, 0.22);
-    const trading = Math.round(trApr * 0.5 + trFlashAst * 0.25 + trKd * 0.25);
+    const trading = Math.round(trApr * 0.6 + trFlashAst * 0.4);
     const trZ =
-      (0.5 * (apr - 0.22)) / 0.05 +
-      (0.25 * (enemiesFlashedPerRound - 0.24)) / 0.12 +
-      (0.25 * (rawKd - 1.05)) / 0.22;
+      0.6 * ((apr - 0.22) / 0.05) +
+      0.4 * ((enemiesFlashedPerRound - 0.24) / 0.12);
 
-    // 6. Opening (Опенинг-дуэли): выигранные первые дуэли на раунд (Total Entry Wins / раунды).
-    // Это и частота дуэлей, и успешность в одном числе. Лучший признак по проверке
-    const entryWinsPerRound =
-      extRounds > 0 && entryCount > 0
-        ? entryWins / extRounds
-        : entryRate * entrySuccess;
-    let opening;
-    if (entryWinsPerRound > 0) {
-      opening = Math.round(sigmoidSoftTail(entryWinsPerRound, 0.1584, 0.0115));
-    } else {
-      opening = Math.round(sigmoidTo100(rawWinRate, 50, 9));
-    }
-
-    // 7. Clutching (Клатчи): ПРИБЛИЖЕНИЕ. HLTV-метрика Closing опирается на время жизни,
-    // выживание после установки бомбы и «last alive», этих данных в FACEIT API нет.
-    // Используем cs2Matches (194 вместо 276)
+    // 7. Clutching (аналог HLTV Closing: клатчи за матч/раунды с усадкой на малой выборке)
     const clutchingScore = computeClutchScore({
       lifetime,
       allMaps,
@@ -377,60 +352,52 @@
       rawKd,
     });
 
-    // 8. Sniping (Снайпинг): доля килов со снайперки от всех килов.
-    // Важно: поле FACEIT «Sniper Kill Rate per Round» на деле тоже доля килов, а не киллы за раунд,
-    // поэтому считаем долю напрямую. Параметры подогнаны под s1mple (87) и donk (5).
+    // 8. Sniping (доля снайперских убийств)
     const sniperKillShare =
       extKills > 0 && lifetime["Total Sniper Kills"]
         ? parseInt(lifetime["Total Sniper Kills"], 10) / extKills
         : normalizeRate(lifetime["Sniper Kill Rate"]);
 
-    let sniping;
-    if (sniperKillShare > 0) {
-      sniping = Math.round(sigmoidTo100(sniperKillShare, 0.25, 0.053));
-    } else {
-      sniping = 5;
-    }
+    const sniping =
+      sniperKillShare > 0
+        ? Math.round(sigmoidTo100(sniperKillShare, 0.25, 0.053))
+        : 5;
 
-    // 9. Utility (Гранаты): HLTV считает количество брошенных гранат, а не урон.
-    // На FACEIT лучше всего различает игроков частота флешек. Подогнано под s1mple (52) и donk (34).
+    // 9. Utility (активность гранат)
     const flashesPerRound = parseFloat(lifetime["Flashes per Round"]) || 0;
     const utilUsagePerRound =
       parseFloat(lifetime["Utility Usage per Round"]) || 0;
+    const hasUtility = flashesPerRound > 0 || utilUsagePerRound > 0;
 
     const utZ =
-      (0.7 * (flashesPerRound - 0.47)) / 0.1 +
-      (0.3 * (utilUsagePerRound - 0.26)) / 0.08;
+      0.7 * ((flashesPerRound - 0.47) / 0.1) +
+      0.3 * ((utilUsagePerRound - 0.26) / 0.08);
 
-    let utility;
-    if (flashesPerRound > 0 || utilUsagePerRound > 0) {
-      utility = Math.round(
-        sigmoidTo100(flashesPerRound, 0.47, 0.1) * 0.7 +
-          sigmoidTo100(utilUsagePerRound, 0.26, 0.08) * 0.3,
-      );
-    } else {
-      utility = Math.round(
-        sigmoidTo100(adrVal, 75, 14) * 0.7 +
-          sigmoidTo100(rawWinRate, 50, 10) * 0.3,
-      );
-    }
+    const utility = hasUtility
+      ? Math.round(
+          sigmoidTo100(flashesPerRound, 0.47, 0.1) * 0.7 +
+            sigmoidTo100(utilUsagePerRound, 0.26, 0.08) * 0.3,
+        )
+      : Math.round(
+          sigmoidTo100(adrVal, 75, 14) * 0.7 +
+            sigmoidTo100(rawWinRate, 50, 10) * 0.3,
+        );
 
-    const hasUtility = flashesPerRound > 0 || utilUsagePerRound > 0;
     const entries = [
       { label: "Firepower", pro: firepower, raw: fpZ },
-      { label: "Entrying", pro: entrying, raw: entZ },
+      { label: "Entrying", pro: entrying, raw: entRaw },
       { label: "Trading", pro: trading, raw: trZ },
       {
         label: "Opening",
         pro: opening,
-        raw: entryWinsPerRound > 0 ? entryWinsPerRound : null,
+        raw: openingRate > 0 ? openingRate : null,
       },
       { label: "Sniping", pro: sniping, raw: sniperKillShare },
       { label: "Utility", pro: utility, raw: hasUtility ? utZ : null },
     ];
+
     const byLabel = {};
     entries.forEach((e) => {
-      // Если для метрики нет сырых данных, шкалы совпадают (запасная формула)
       const score = e.raw === null ? e.pro : relScore(e.label, e.raw);
       byLabel[e.label] = {
         label: e.label,
@@ -440,7 +407,7 @@
         raw: e.raw,
       };
     });
-    // Clutching почти не связан ни с ELO, ни с оценками HLTV: одна шкала для обоих значений
+
     byLabel.Clutching = {
       label: "Clutching",
       displayValue: `${clutchingScore}`,
@@ -448,6 +415,7 @@
       proScore: clutchingScore,
       raw: null,
     };
+
     return [
       "Firepower",
       "Entrying",
