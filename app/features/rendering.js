@@ -194,6 +194,19 @@
     return num > 1 ? num / 100 : num;
   }
 
+  const FACEIT_REF = {
+    Firepower: { mean: -1.2446, scale: 0.5232 },
+    Entrying: { mean: -0.2255, scale: 0.1619 },
+    Trading: { mean: 0.1234, scale: 0.2011 },
+    Opening: { mean: 0.0885, scale: 0.0181 },
+    Sniping: { mean: 0.1019, scale: 0.0366 },
+    Utility: { mean: -0.365, scale: 0.7669 },
+  };
+  const relScore = (label, raw) =>
+    Math.round(
+      sigmoidTo100(raw, FACEIT_REF[label].mean, FACEIT_REF[label].scale),
+    );
+
   function computeHltvMetrics(profile) {
     const avgStats = profile?.avgStats || {};
     const lifetime = profile?.lifetime || profile?.statsData?.lifetime || {};
@@ -286,19 +299,25 @@
         : 0.22;
 
     // 3. Firepower (Огневая мощь): композит ADR и KPR в одной шкале.
-    // Параметры подогнаны под FACEIT-данные (ADR/KPR на FACEIT заметно выше, чем на HLTV)
-    // по трём игрокам (s1mple 70, donk 98, b1t 71): ошибка не больше 3 баллов.
-    // Мультикиллы не используются: сегменты карт на FACEIT смешивают CS:GO и CS2.
+    // Параметры подогнаны под FACEIT-данные
     const fpZ = ((adrVal - 85) / 7.5 + (kpr - 0.83) / 0.075) / 2;
     const firepower = Math.round(sigmoidTo100(fpZ, -0.04, 1.21));
 
     // 4. Entrying (Энтри): НИЗКАЯ УВЕРЕННОСТЬ. В FACEIT API нет данных об опенинг-смертях,
-    // трейдах и «bait»-ассистах, из которых HLTV считает Entrying. Единственный признак,
-    // который по трём игрокам хоть как-то совпал по порядку, это KPR (s1mple 37, b1t 42, donk 58).
-    // Широкая шкала нарочно даёт сглаженные значения. Не воспринимать как точную метрику.
+    // трейдах и «bait»-ассистах, из которых HLTV считает Entrying. По четырём про лучше всего
+    // совпало сочетание «высокий KPR, но невысокая успешность первых дуэлей» (HLTV Entrying
+    // растёт у тех, кто чаще и охотнее открывает раунд и погибает на этом).
     const entryRate = normalizeRate(lifetime["Entry Rate"]);
     const entrySuccess = normalizeRate(lifetime["Entry Success Rate"]);
-    const entrying = Math.round(sigmoidTo100(kpr, 1.027, 0.2855));
+    const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
+    const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
+    const entrySuccessExact =
+      entryCount > 0 ? entryWins / entryCount : entrySuccess || 0.5205;
+    const entZ =
+      ((kpr - 0.7646) / 0.1281 -
+        (0.5 * (entrySuccessExact - 0.5205)) / 0.0724) /
+      1.5;
+    const entrying = Math.round(sigmoidTo100(entZ, 0.8466, 1.0388));
 
     // 5. Trading (Командная игра и размены): ассисты за раунд + флеш-ассисты + выживаемость/винрейт
     const enemiesFlashedPerRound =
@@ -307,14 +326,13 @@
     const trFlashAst = sigmoidTo100(enemiesFlashedPerRound, 0.24, 0.12);
     const trKd = sigmoidTo100(rawKd, 1.05, 0.22);
     const trading = Math.round(trApr * 0.5 + trFlashAst * 0.25 + trKd * 0.25);
+    const trZ =
+      (0.5 * (apr - 0.22)) / 0.05 +
+      (0.25 * (enemiesFlashedPerRound - 0.24)) / 0.12 +
+      (0.25 * (rawKd - 1.05)) / 0.22;
 
     // 6. Opening (Опенинг-дуэли): выигранные первые дуэли на раунд (Total Entry Wins / раунды).
     // Это и частота дуэлей, и успешность в одном числе. Лучший признак по проверке
-    // leave-one-out на трёх игроках (ошибка ~4 балла на «невиданном» игроке).
-    // Параметры подогнаны под s1mple 56, donk 92, b1t 43, r1nkle 62 (коридор 0.155-0.185).
-    // Ниже этого коридора калибровки нет: хвост сглажен (sigmoidSoftTail), значения там ориентировочные.
-    const entryCount = parseInt(lifetime["Total Entry Count"], 10) || 0;
-    const entryWins = parseInt(lifetime["Total Entry Wins"], 10) || 0;
     const entryWinsPerRound =
       extRounds > 0 && entryCount > 0
         ? entryWins / extRounds
@@ -357,6 +375,10 @@
     const utilUsagePerRound =
       parseFloat(lifetime["Utility Usage per Round"]) || 0;
 
+    const utZ =
+      (0.7 * (flashesPerRound - 0.47)) / 0.1 +
+      (0.3 * (utilUsagePerRound - 0.26)) / 0.08;
+
     let utility;
     if (flashesPerRound > 0 || utilUsagePerRound > 0) {
       utility = Math.round(
@@ -370,19 +392,48 @@
       );
     }
 
-    return [
-      { label: "Firepower", displayValue: `${firepower}`, score: firepower },
-      { label: "Entrying", displayValue: `${entrying}`, score: entrying },
-      { label: "Trading", displayValue: `${trading}`, score: trading },
-      { label: "Opening", displayValue: `${opening}`, score: opening },
+    const hasUtility = flashesPerRound > 0 || utilUsagePerRound > 0;
+    const entries = [
+      { label: "Firepower", pro: firepower, raw: fpZ },
+      { label: "Entrying", pro: entrying, raw: entZ },
+      { label: "Trading", pro: trading, raw: trZ },
       {
-        label: "Clutching",
-        displayValue: `${clutchingScore}`,
-        score: clutchingScore,
+        label: "Opening",
+        pro: opening,
+        raw: entryWinsPerRound > 0 ? entryWinsPerRound : null,
       },
-      { label: "Sniping", displayValue: `${sniping}`, score: sniping },
-      { label: "Utility", displayValue: `${utility}`, score: utility },
+      { label: "Sniping", pro: sniping, raw: sniperKillShare },
+      { label: "Utility", pro: utility, raw: hasUtility ? utZ : null },
     ];
+    const byLabel = {};
+    entries.forEach((e) => {
+      // Если для метрики нет сырых данных, шкалы совпадают (запасная формула)
+      const score = e.raw === null ? e.pro : relScore(e.label, e.raw);
+      byLabel[e.label] = {
+        label: e.label,
+        displayValue: `${score}`,
+        score,
+        proScore: e.pro,
+        raw: e.raw,
+      };
+    });
+    // Clutching почти не связан ни с ELO, ни с оценками HLTV: одна шкала для обоих значений
+    byLabel.Clutching = {
+      label: "Clutching",
+      displayValue: `${clutchingScore}`,
+      score: clutchingScore,
+      proScore: clutchingScore,
+      raw: null,
+    };
+    return [
+      "Firepower",
+      "Entrying",
+      "Trading",
+      "Opening",
+      "Clutching",
+      "Sniping",
+      "Utility",
+    ].map((label) => byLabel[label]);
   }
 
   function renderOverviewStats(container) {

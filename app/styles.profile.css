@@ -2620,6 +2620,3 @@ body.sidebar-open main {
     grid-template-columns: repeat(2, 1fr);
   }
 }
-.loading-indicator {
-  font-family: "Orbitron", sans-serif;
-}
