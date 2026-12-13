@@ -335,12 +335,12 @@
     const entrySuccessExact =
       entryCount > 0 ? entryWins / entryCount : entrySuccess || 0.5;
 
-    const entRaw =
+    const entZ =
       0.65 * ((entryRate - 0.14) / 0.06) +
       0.25 * ((entrySuccessExact - 0.5) / 0.1) +
       0.1 * ((kpr - 0.72) / 0.1);
 
-    const entrying = Math.round(sigmoidTo100(entRaw, 0, 0.85));
+    const entrying = Math.round(sigmoidTo100(entZ, 0, 0.85));
 
     // 5. Trading (Командная игра и размены): ассисты за раунд + флеш-ассисты + выживаемость/винрейт
     const enemiesFlashedPerRound =
