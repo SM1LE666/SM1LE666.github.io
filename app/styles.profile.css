@@ -2153,10 +2153,6 @@ body.sidebar-open main {
   line-height: 1.5;
   color: #8a8a8a;
 }
-.heat-scroll {
-  overflow-x: auto;
-  padding-bottom: 0.3rem;
-}
 .heat {
   display: grid;
   grid-template-columns: 46px repeat(var(--slots, 8), minmax(52px, 1fr));
@@ -2193,7 +2189,7 @@ body.sidebar-open main {
   transition: transform 0.15s ease;
 }
 .heat-cell:hover {
-  transform: scale(1.06);
+  transform: scale(1.05);
   z-index: 1;
 }
 .heat-cell small {
