@@ -52,6 +52,11 @@
     }, 10);
   }
 
+  // Левая кнопка мыши, касание или перо; правая и средняя кнопки не считаются
+  function isPrimaryPress(event) {
+    return event.pointerType !== "mouse" || event.button === 0;
+  }
+
   function initReactionTest() {
     resetReactionTest();
 
@@ -64,7 +69,10 @@
 
     const waitingScreen = document.getElementById("reactionWaiting");
     if (waitingScreen) {
-      waitingScreen.onclick = () => {
+      // pointerdown, а не click: click приходит только после отпускания кнопки
+      // и добавляет к результату 80-130 мс
+      waitingScreen.onpointerdown = (e) => {
+        if (!isPrimaryPress(e)) return;
         if (reactionTest.isActive && waitingScreen.style.display === "block") {
           handleEarlyClick();
         }
@@ -73,7 +81,8 @@
 
     const readyScreen = document.getElementById("reactionReady");
     if (readyScreen) {
-      readyScreen.onclick = () => {
+      readyScreen.onpointerdown = (e) => {
+        if (!isPrimaryPress(e)) return;
         if (reactionTest.isActive && readyScreen.style.display === "block") {
           handleReactionClick();
         }
