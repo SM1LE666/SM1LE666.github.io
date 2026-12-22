@@ -942,8 +942,8 @@ if (typeof window < "u") {
             (statsContainer.innerHTML = `
             <div class="record-filters" style="display: none">
               <div class="record-mode" role="group" aria-label="Records or anti-records">
-                <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true">Records</button>
-                <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false">Anti</button>
+                <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true" title="Records" aria-label="Records">🏆</button>
+                <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false" title="Anti-records" aria-label="Anti-records">💀</button>
               </div>
               <select id="recordFilterSelect">
                 ${Object.entries(getRecordLabels2("best"))
