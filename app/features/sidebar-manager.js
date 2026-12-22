@@ -941,9 +941,9 @@ if (typeof window < "u") {
             (this.recordMode = "best"),
             (statsContainer.innerHTML = `
             <div class="record-filters" style="display: none">
-              <div class="record-mode" role="group" aria-label="Records mode">
-                <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true"><i class="fas fa-trophy"></i> Records</button>
-                <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false"><i class="fas fa-skull-crossbones"></i> Anti-records</button>
+              <div class="record-mode" role="group" aria-label="Records or anti-records">
+                <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true">Records</button>
+                <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false">Anti</button>
               </div>
               <select id="recordFilterSelect">
                 ${Object.entries(getRecordLabels2("best"))

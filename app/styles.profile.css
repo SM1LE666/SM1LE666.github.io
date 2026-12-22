@@ -2,7 +2,8 @@
 .win-rate-badge,
 .map-stat-item .stat-value,
 .metric-value,
-.metric-label {
+.metric-label,
+.loading-indicator {
   font-family: var(--font-accent);
 }
 .sidebar.player-profile-active {
@@ -2620,36 +2621,37 @@ body.sidebar-open main {
     grid-template-columns: repeat(2, 1fr);
   }
 }
-.loading-indicator {
-  font-family: "Orbitron", sans-serif;
-}
-/* ---- Records / Anti-records toggle ---- */
 .record-filters {
-  flex-direction: column;
-  gap: 0.9rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.record-filters .rf-dropdown {
+  flex: 0 1 340px;
 }
 .record-mode {
+  order: 2;
+  margin-left: auto;
+  flex-shrink: 0;
   display: inline-flex;
-  padding: 4px;
-  gap: 4px;
+  padding: 3px;
+  gap: 2px;
   background: #141414b3;
   border: 1px solid rgba(255, 85, 0, 0.3);
   border-radius: 999px;
 }
 .record-mode-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 38px;
-  padding: 0.45rem 1.1rem;
+  min-height: 0;
+  width: auto;
+  margin: 0;
+  padding: 0.35rem 0.8rem;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 999px;
   box-shadow: none;
   transform: none;
   color: #bdbdbd;
   font-family: var(--font-accent, "Orbitron", sans-serif);
-  font-size: 0.75rem;
+  font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.8px;
   text-transform: uppercase;
@@ -2667,20 +2669,26 @@ body.sidebar-open main {
 }
 .record-mode-btn.active {
   color: #fff;
-  background: linear-gradient(135deg, #ff5500, #ff8a3d);
-  box-shadow: 0 0 14px #ff550066;
+  background: var(--primary-color, #ff5500);
 }
 .record-mode-btn[data-mode="worst"].active {
-  background: linear-gradient(135deg, #c62828, #f44336);
-  box-shadow: 0 0 14px #f4433666;
+  background: #e53935;
 }
 .record-mode-btn:focus-visible {
   outline: 2px solid var(--primary-color, #ff5500);
   outline-offset: 2px;
 }
-@media (max-width: 480px) {
-  .record-mode-btn {
-    padding: 0.45rem 0.8rem;
-    font-size: 0.68rem;
+@media (max-width: 520px) {
+  .record-filters {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .record-filters .rf-dropdown {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .record-mode {
+    order: -1;
+    margin: 0;
   }
 }
