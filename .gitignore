@@ -12,6 +12,9 @@ encrypt-tool.html
 # Node modules
 node_modules/
 
+# Результат сборки (создаётся на Vercel командой npm run build)
+dist/
+
 # Временные файлы
 *.tmp
 *.temp

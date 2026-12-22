@@ -2,9 +2,15 @@
   "name": "faceit-analyze",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
   "dependencies": {
     "json2csv": "^6.0.0-alpha.2",
     "postgres": "^3.4.9",
     "resend": "^6.26.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
