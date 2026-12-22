@@ -2621,6 +2621,7 @@ body.sidebar-open main {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* ---- Records / Anti-records toggle ---- */
 .record-filters {
   justify-content: space-between;
   gap: 0.75rem;
@@ -2643,13 +2644,14 @@ body.sidebar-open main {
   min-height: 0;
   width: auto;
   margin: 0;
-  padding: 0.3rem 0.75rem;
+  padding: 0.4rem 0.85rem;
   background: transparent;
   border: 0;
   border-radius: 999px;
   box-shadow: none;
   transform: none;
-  font-size: 1.05rem;
+  color: #fff;
+  font-size: 0.8rem;
   line-height: 1.2;
   letter-spacing: 0;
   text-transform: none;
