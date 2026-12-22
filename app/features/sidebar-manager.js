@@ -941,7 +941,7 @@ if (typeof window < "u") {
             (this.recordMode = "best"),
             (statsContainer.innerHTML = `
             <div class="record-filters" style="display: none">
-              <div class="record-mode" role="group" aria-label="Records or anti-records">
+              <div class="record-mode" data-mode="best" role="group" aria-label="Records or anti-records">
                 <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true" title="Records" aria-label="Records"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
                 <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false" title="Anti-records" aria-label="Anti-records"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
               </div>
@@ -963,6 +963,7 @@ if (typeof window < "u") {
                 const mode = btn.dataset.mode === "worst" ? "worst" : "best";
                 if (mode === this.recordMode) return;
                 this.recordMode = mode;
+                btn.parentElement.dataset.mode = mode;
                 document.querySelectorAll(".record-mode-btn").forEach((b) => {
                   const on = b === btn;
                   b.classList.toggle("active", on);

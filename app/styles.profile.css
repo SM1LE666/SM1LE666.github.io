@@ -2621,7 +2621,6 @@ body.sidebar-open main {
     grid-template-columns: repeat(2, 1fr);
   }
 }
-/* ---- Records / Anti-records toggle ---- */
 .record-filters {
   justify-content: space-between;
   gap: 0.75rem;
@@ -2630,21 +2629,49 @@ body.sidebar-open main {
   flex: 0 1 340px;
 }
 .record-mode {
+  --rm-color: var(--primary-color, #ff5500);
   order: 2;
   margin-left: auto;
   flex-shrink: 0;
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   padding: 3px;
-  gap: 2px;
-  background: #141414b3;
-  border: 1px solid rgba(255, 85, 0, 0.3);
+  background: linear-gradient(180deg, #0d0d0d, #181818);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
+  box-shadow: inset 0 2px 6px #000000a6;
+}
+.record-mode[data-mode="worst"] {
+  --rm-color: #e53935;
+}
+.record-mode::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: var(--rm-color);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--rm-color) 60%, transparent),
+    inset 0 1px 0 #ffffff40;
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.record-mode[data-mode="worst"]::before {
+  transform: translateX(100%);
 }
 .record-mode-btn {
+  position: relative;
+  z-index: 1;
   min-height: 0;
-  width: auto;
+  width: 46px;
   margin: 0;
-  padding: 0.4rem 0.85rem;
+  padding: 0.45rem 0;
   background: transparent;
   border: 0;
   border-radius: 999px;
@@ -2652,31 +2679,33 @@ body.sidebar-open main {
   transform: none;
   color: #fff;
   font-size: 0.8rem;
-  line-height: 1.2;
+  line-height: 1;
   letter-spacing: 0;
   text-transform: none;
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: pointer;
-  transition:
-    background 0.2s ease,
-    opacity 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 .record-mode-btn:hover {
-  opacity: 1;
-  background: #ffffff0f;
+  opacity: 0.85;
+  background: transparent;
   transform: none;
   box-shadow: none;
 }
 .record-mode-btn.active {
   opacity: 1;
-  background: var(--primary-color, #ff5500);
-}
-.record-mode-btn[data-mode="worst"].active {
-  background: #e53935;
+  background: transparent;
+  box-shadow: none;
 }
 .record-mode-btn:focus-visible {
-  outline: 2px solid var(--primary-color, #ff5500);
-  outline-offset: 2px;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-mode::before,
+  .record-mode-btn {
+    transition: none;
+  }
 }
 @media (max-width: 520px) {
   .record-filters {
