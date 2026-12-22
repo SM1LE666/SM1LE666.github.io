@@ -1,4 +1,23 @@
 if (typeof window < "u") {
+  // Названия рекордов: ключи совпадают со значениями <option>, меняется только подпись.
+  const RECORD_LABELS = {
+    best: {
+      mostKills: "Most Kills",
+      mostAssists: "Most Assists",
+      highestKD: "Highest K/D",
+      highestKDDifference: "Highest K/D Difference",
+      mostMVPs: "Most MVPs",
+      highestHeadshotPct: "Highest HS%",
+    },
+    worst: {
+      mostKills: "Fewest Kills",
+      mostAssists: "Fewest Assists",
+      highestKD: "Lowest K/D",
+      highestKDDifference: "Lowest K/D Difference",
+      mostMVPs: "Fewest MVPs",
+      highestHeadshotPct: "Lowest HS%",
+    },
+  };
   let extractPlayerStats2 = function (teams, playerId) {
       for (const team of teams || []) {
         const player = (team.players || []).find(
@@ -133,7 +152,15 @@ if (typeof window < "u") {
         }
         root.contains(e.target) || close();
       };
-      (document.addEventListener("pointerdown", onOutside), syncSelected());
+      (document.addEventListener("pointerdown", onOutside),
+        syncSelected(),
+        (select._rfRefresh = () => {
+          items.forEach((li, i) => {
+            const text = li.querySelector(".rf-text");
+            text && (text.textContent = options[i].textContent);
+          });
+          syncSelected();
+        }));
     },
     extractFallbackMatch2 = function (
       infoData,
@@ -170,6 +197,9 @@ if (typeof window < "u") {
         : kills > 0
           ? "\u221E"
           : "0.00";
+    },
+    getRecordLabels2 = function (mode) {
+      return mode === "worst" ? RECORD_LABELS.worst : RECORD_LABELS.best;
     },
     buildMatchItemHtml2 = function (match) {
       if (match.result === "Error")
@@ -232,6 +262,7 @@ if (typeof window < "u") {
         (this.isMobileOpen = !1),
         (this.isDrawerExpanded = !1),
         (this.currentView = "overview"),
+        (this.recordMode = "best"),
         (this.originalStatsHTML = null),
         (this.currentMatches = []),
         (this.currentMapFilter = null),
@@ -455,6 +486,7 @@ if (typeof window < "u") {
         (this.displayedMatchesCount = 0),
         (this.unfilteredDisplayedCount = 0),
         (this.isLoadingMore = !1),
+        (this.recordMode = "best"),
         (this.originalStatsHTML = null));
     }
     hideForPlayerProfile() {
@@ -906,15 +938,17 @@ if (typeof window < "u") {
           (search && (search.style.display = "none"),
             (playerCard.style.display = "block"),
             (statsContainer.style.display = "block"),
+            (this.recordMode = "best"),
             (statsContainer.innerHTML = `
             <div class="record-filters" style="display: none">
+              <div class="record-mode" role="group" aria-label="Records mode">
+                <button type="button" class="record-mode-btn active" data-mode="best" aria-pressed="true"><i class="fas fa-trophy"></i> Records</button>
+                <button type="button" class="record-mode-btn" data-mode="worst" aria-pressed="false"><i class="fas fa-skull-crossbones"></i> Anti-records</button>
+              </div>
               <select id="recordFilterSelect">
-                <option value="mostKills">Most Kills</option>
-                <option value="mostAssists">Most Assists</option>
-                <option value="highestKD">Highest K/D</option>
-                <option value="highestKDDifference">Highest K/D Difference</option>
-                <option value="mostMVPs">Most MVPs</option>
-                <option value="highestHeadshotPct">Highest HS%</option>
+                ${Object.entries(getRecordLabels2("best"))
+                  .map(([value, text]) => `<option value="${value}">${text}</option>`)
+                  .join("")}
               </select>
             </div>
             <div class="record-display">
@@ -924,6 +958,24 @@ if (typeof window < "u") {
           (recordSelect?.addEventListener("change", (e) => {
             this.showRecord(e.target.value);
           }),
+            document.querySelectorAll(".record-mode-btn").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const mode = btn.dataset.mode === "worst" ? "worst" : "best";
+                if (mode === this.recordMode) return;
+                this.recordMode = mode;
+                document.querySelectorAll(".record-mode-btn").forEach((b) => {
+                  const on = b === btn;
+                  b.classList.toggle("active", on);
+                  b.setAttribute("aria-pressed", on ? "true" : "false");
+                });
+                const labels = getRecordLabels2(mode);
+                Array.from(recordSelect.options).forEach((opt) => {
+                  opt.textContent = labels[opt.value] || opt.textContent;
+                });
+                recordSelect._rfRefresh?.();
+                this.showRecord(recordSelect.value);
+              });
+            }),
             enhanceSelect2(recordSelect, {
               mostKills: "fa-crosshairs",
               mostAssists: "fa-hands-helping",
@@ -1387,16 +1439,16 @@ if (typeof window < "u") {
         recordDisplay.innerHTML = "<p>Not enough data to display records.</p>";
         return;
       }
-      const recordLabelMap = {
-          mostKills: "Most Kills",
-          mostAssists: "Most Assists",
-          highestKD: "Highest K/D",
-          highestKDDifference: "Highest K/D Diff",
-          mostMVPs: "Most MVPs",
-          highestHeadshotPct: "Highest HS%",
-        },
+      const isWorst = this.recordMode === "worst",
+        recordLabelMap = getRecordLabels2(this.recordMode),
+        dir = isWorst ? 1 : -1,
         rankedMatches = this.currentMatches
-          .filter((match) => match.result !== "Error")
+          // матчи без статистики (ошибка загрузки) не должны попадать в антирекорды как «0 киллов»
+          .filter(
+            (match) =>
+              match.result !== "Error" &&
+              Object.keys(match.playerStats || {}).length > 0,
+          )
           .map((match) => {
             let value;
             switch (recordType) {
@@ -1429,7 +1481,14 @@ if (typeof window < "u") {
               : { match, value };
           })
           .filter(Boolean)
-          .sort((a, b) => b.value - a.value)
+          .sort(
+            (a, b) =>
+              dir * (a.value - b.value) ||
+              dir *
+                (a.match.kills -
+                  a.match.deaths -
+                  (b.match.kills - b.match.deaths)),
+          )
           .slice(0, 5);
       if (!rankedMatches.length) {
         recordDisplay.innerHTML = "<p>Not enough data to display records.</p>";

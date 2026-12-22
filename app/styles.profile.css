@@ -2623,3 +2623,64 @@ body.sidebar-open main {
 .loading-indicator {
   font-family: "Orbitron", sans-serif;
 }
+/* ---- Records / Anti-records toggle ---- */
+.record-filters {
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.record-mode {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  background: #141414b3;
+  border: 1px solid rgba(255, 85, 0, 0.3);
+  border-radius: 999px;
+}
+.record-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 38px;
+  padding: 0.45rem 1.1rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  transform: none;
+  color: #bdbdbd;
+  font-family: var(--font-accent, "Orbitron", sans-serif);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.record-mode-btn:hover {
+  color: #fff;
+  background: #ffffff0f;
+  transform: none;
+  box-shadow: none;
+}
+.record-mode-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg, #ff5500, #ff8a3d);
+  box-shadow: 0 0 14px #ff550066;
+}
+.record-mode-btn[data-mode="worst"].active {
+  background: linear-gradient(135deg, #c62828, #f44336);
+  box-shadow: 0 0 14px #f4433666;
+}
+.record-mode-btn:focus-visible {
+  outline: 2px solid var(--primary-color, #ff5500);
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .record-mode-btn {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.68rem;
+  }
+}
