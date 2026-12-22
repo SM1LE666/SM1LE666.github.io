@@ -35,7 +35,7 @@ async function walk(dir) {
 }
 
 // Фото игроков на странице занимают до ~200 px, поэтому 300 px хватает и для телефонов с плотным экраном.
-const PRO_PHOTO_WIDTH = 300;
+const PRO_PHOTO_WIDTH = 360;
 
 const kb = (bytes) => (bytes / 1024).toFixed(1) + " KiB";
 let savedTotal = 0;
@@ -58,7 +58,9 @@ async function minifyFile(file, loader) {
     );
     return code;
   } catch (error) {
-    console.warn(`WARN ${path.relative(OUT, file)} left as is: ${error.message.split("\n")[0]}`);
+    console.warn(
+      `WARN ${path.relative(OUT, file)} left as is: ${error.message.split("\n")[0]}`,
+    );
     return source;
   }
 }
@@ -84,7 +86,9 @@ for (const file of files) {
 // Фото игроков: уменьшаем копии в dist/, оригиналы в репозитории не меняются.
 try {
   const { default: sharp } = await import("sharp");
-  const photos = files.filter((f) => /[\\/]images[\\/]pros[\\/][^\\/]+\.webp$/i.test(f));
+  const photos = files.filter((f) =>
+    /[\\/]images[\\/]pros[\\/][^\\/]+\.webp$/i.test(f),
+  );
   for (const file of photos) {
     try {
       const input = await readFile(file);
@@ -95,10 +99,14 @@ try {
       if (output.length < input.length) {
         await writeFile(file, output);
         savedTotal += input.length - output.length;
-        console.log(`img  ${path.relative(OUT, file)}  ${kb(input.length)} -> ${kb(output.length)}`);
+        console.log(
+          `img  ${path.relative(OUT, file)}  ${kb(input.length)} -> ${kb(output.length)}`,
+        );
       }
     } catch (error) {
-      console.warn(`WARN ${path.relative(OUT, file)} left as is: ${error.message.split("\n")[0]}`);
+      console.warn(
+        `WARN ${path.relative(OUT, file)} left as is: ${error.message.split("\n")[0]}`,
+      );
     }
   }
 } catch (error) {
@@ -108,11 +116,17 @@ try {
 // styles.css блокирует отрисовку отдельным запросом: кладём его прямо в index.html.
 const indexPath = path.join(OUT, "index.html");
 const html = await readFile(indexPath, "utf8");
-const linkRe = /<link\s+rel="stylesheet"\s+href="\/app\/styles\.css[^"]*"\s*\/?>/;
+const linkRe =
+  /<link\s+rel="stylesheet"\s+href="\/app\/styles\.css[^"]*"\s*\/?>/;
 if (mainCss && linkRe.test(html)) {
-  await writeFile(indexPath, html.replace(linkRe, () => `<style>${mainCss}</style>`));
+  await writeFile(
+    indexPath,
+    html.replace(linkRe, () => `<style>${mainCss}</style>`),
+  );
   console.log("inline app/styles.css -> index.html");
 } else {
-  console.warn("WARN styles.css link not found in index.html, CSS left as a separate file");
+  console.warn(
+    "WARN styles.css link not found in index.html, CSS left as a separate file",
+  );
 }
 console.log(`done, saved ${kb(savedTotal)} before compression`);
