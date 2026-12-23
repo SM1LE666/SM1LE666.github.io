@@ -69,8 +69,6 @@
 
     const waitingScreen = document.getElementById("reactionWaiting");
     if (waitingScreen) {
-      // pointerdown, а не click: click приходит только после отпускания кнопки
-      // и добавляет к результату 80-130 мс
       waitingScreen.onpointerdown = (e) => {
         if (!isPrimaryPress(e)) return;
         if (reactionTest.isActive && waitingScreen.style.display === "block") {
@@ -130,7 +128,7 @@
       ratingElement.textContent = getText("Good!");
     } else if (reactionTime < 250) {
       ratingElement.textContent = getText("Normal");
-    } else if (reactionTime < 350) {
+    } else if (reactionTime < 300) {
       ratingElement.textContent = getText("Average");
     } else {
       ratingElement.textContent = getText("Slow");
