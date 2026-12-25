@@ -304,20 +304,20 @@
         ? totalAssists / assistRoundsSum
         : 0.22;
 
-    // 3. Firepower: ADR + KPR (с мягким сдерживанием при низком K/D)
-    const fpZBase = ((adrVal - 85) / 7.5 + (kpr - 0.83) / 0.075) / 2;
-
-    // Защищаемся от битого lifetime["K/D Ratio"] (напр. 205.31): берём Average K/D Ratio / avgStats.kd
-    // и ограничиваем вклад в разумном коридоре [0.5, 2.0].
-    const validKd =
-      Number.isFinite(rawKd) && rawKd > 0 && rawKd < 5
-        ? Math.min(Math.max(rawKd, 0.5), 2.0)
+    // 3. Firepower: ADR + KPR + средний K/D
+    const rawAvgKd = parseFloat(
+      lifetime["Average K/D Ratio"] ?? avgStats?.kd ?? 1.0,
+    );
+    const kdVal =
+      Number.isFinite(rawAvgKd) && rawAvgKd > 0.2 && rawAvgKd < 4.0
+        ? rawAvgKd
         : 1.0;
 
-    // Мягкий штраф только ниже 1.0: макс. -0.65 по z (примерно -10..-15 баллов на шкале vs FACEIT).
-    const kdPenalty = validKd < 1.1 ? Math.min((1.0 - validKd) * 1.6, 0.65) : 0;
+    const adrZ = (adrVal - 85) / 7.5;
+    const kprZ = (kpr - 0.83) / 0.075;
+    const kdZ = (kdVal - 1.0) / 0.25;
 
-    const fpZ = fpZBase - kdPenalty;
+    const fpZ = 0.375 * adrZ + 0.375 * kprZ + 0.25 * kdZ;
     const firepower = Math.round(sigmoidTo100(fpZ, -0.04, 1.21));
 
     // 4. Opening (аналог HLTV Opening Attempts: активность в первых дуэлях)
